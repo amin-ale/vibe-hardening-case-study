@@ -10,37 +10,61 @@ export default function App() {
   const [vendor, setVendor] = useState('');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
+
+  async function run(action) {
+    try {
+      setError('');
+      await action();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   async function refresh() {
     const rows = await api.listExpenses();
     setExpenses(Array.isArray(rows) ? rows : []);
   }
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    run(refresh);
+  }, []);
 
   async function addExpense(e) {
     e.preventDefault();
-    await api.createExpense({
-      vendor,
-      amount_cents: Math.round(Number(amount) * 100),
-      currency: 'USD',
-      description,
-      spent_on: new Date().toISOString().slice(0, 10)
+    await run(async () => {
+      await api.createExpense({
+        vendor,
+        amount_cents: Math.round(Number(amount) * 100),
+        currency: 'USD',
+        description,
+        spent_on: new Date().toISOString().slice(0, 10)
+      });
+      setVendor('');
+      setAmount('');
+      setDescription('');
+      await refresh();
     });
-    setVendor(''); setAmount(''); setDescription('');
-    refresh();
   }
 
   async function categorize(id) {
-    const expense = expenses.find((x) => x.id === id);
-    await api.categorize(id, { vendor: expense.vendor, description: expense.description });
-    refresh();
+    await run(async () => {
+      const expense = expenses.find((x) => x.id === id);
+      await api.categorize(id, { vendor: expense.vendor, description: expense.description });
+      await refresh();
+    });
   }
 
   return (
     <main style={{ fontFamily: 'system-ui', maxWidth: 720, margin: '2rem auto', padding: '0 1rem' }}>
       <h1>Receiptly</h1>
       <p>Track business expenses and auto-categorize them.</p>
+
+      {error && (
+        <p role="alert" style={{ color: '#b00020' }}>
+          {error === 'authentication required' ? 'Please sign in to view your expenses.' : error}
+        </p>
+      )}
 
       <form onSubmit={addExpense} style={{ display: 'grid', gap: 8, marginBottom: 24 }}>
         <input placeholder="Vendor" value={vendor} onChange={(e) => setVendor(e.target.value)} />
@@ -51,7 +75,12 @@ export default function App() {
 
       <table width="100%">
         <thead>
-          <tr><th align="left">Vendor</th><th align="left">Amount</th><th align="left">Category</th><th /></tr>
+          <tr>
+            <th align="left">Vendor</th>
+            <th align="left">Amount</th>
+            <th align="left">Category</th>
+            <th />
+          </tr>
         </thead>
         <tbody>
           {expenses.map((x) => (
@@ -59,7 +88,9 @@ export default function App() {
               <td>{x.vendor}</td>
               <td>{money(x.amount_cents, x.currency)}</td>
               <td>{x.category || '—'}</td>
-              <td><button onClick={() => categorize(x.id)}>Categorize</button></td>
+              <td>
+                <button onClick={() => categorize(x.id)}>Categorize</button>
+              </td>
             </tr>
           ))}
         </tbody>

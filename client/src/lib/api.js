@@ -1,14 +1,24 @@
-const currentUserId = () => localStorage.getItem('userId') || '';
+import { supabase } from './supabaseClient.js';
+
+async function authHeader() {
+  const { data } = await supabase.auth.getSession();
+  const token = data?.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 async function request(path, options = {}) {
   const res = await fetch(`/api${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      'x-user-id': currentUserId(),
+      ...(await authHeader()),
       ...(options.headers || {})
     }
   });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new Error(detail.error || `request failed with status ${res.status}`);
+  }
   return res.json();
 }
 
