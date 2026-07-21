@@ -1,109 +1,184 @@
 import express from 'express';
 import { categorize } from './lib/categorizer.js';
+import { makeAuthMiddleware } from './lib/auth.js';
+import { makeRateLimiter } from './lib/rateLimit.js';
+import { makeLogger } from './lib/logger.js';
+import {
+  validate,
+  createExpenseSchema,
+  updateExpenseSchema,
+  createReceiptSchema,
+  categorizeSchema
+} from './lib/validation.js';
+
+const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:5173'];
 
 export function createApp({ supabase, config = {} } = {}) {
   const app = express();
-  app.use(express.json());
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '100kb' }));
 
+  const allowedOrigins = config.allowedOrigins || DEFAULT_ALLOWED_ORIGINS;
   app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Headers', '*');
-    res.setHeader('Access-Control-Allow-Methods', '*');
-    if (req.method === 'OPTIONS') return res.sendStatus(200);
+    const origin = req.header('origin');
+    if (origin && allowedOrigins.includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
 
-  const userId = (req) => req.header('x-user-id');
+  app.use(makeLogger({ sink: config.logSink }));
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-  app.get('/api/expenses', async (req, res) => {
+  app.use('/api', makeAuthMiddleware({ jwtSecret: config.jwtSecret }));
+
+  const categorizeLimiter = makeRateLimiter(config.rateLimit || { windowMs: 60_000, max: 20 });
+
+  const findOwnedExpense = async (id, userId) => {
+    const { data } = await supabase
+      .from('expenses')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', userId)
+      .single();
+    return data || null;
+  };
+
+  app.get('/api/expenses', async (req, res, next) => {
     try {
       const { data } = await supabase
         .from('expenses')
         .select('*')
-        .eq('user_id', userId(req))
+        .eq('user_id', req.userId)
         .order('spent_on', { ascending: false });
       res.json(data || []);
-    } catch (e) {
-      res.json([]);
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.get('/api/expenses/:id', async (req, res) => {
+  app.get('/api/expenses/:id', async (req, res, next) => {
     try {
-      const { data } = await supabase.from('expenses').select('*').eq('id', req.params.id).single();
-      res.json(data);
-    } catch (e) {
-      res.json(null);
+      const expense = await findOwnedExpense(req.params.id, req.userId);
+      if (!expense) return res.status(404).json({ error: 'not found' });
+      res.json(expense);
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.post('/api/expenses', async (req, res) => {
-    try {
-      const { data } = await supabase.from('expenses').insert({ ...req.body }).select().single();
-      res.json(data);
-    } catch (e) {
-      res.json(null);
-    }
-  });
-
-  app.patch('/api/expenses/:id', async (req, res) => {
+  app.post('/api/expenses', async (req, res, next) => {
+    const parsed = validate(createExpenseSchema, req.body);
+    if (!parsed.ok) return res.status(400).json({ error: 'validation failed', issues: parsed.issues });
     try {
       const { data } = await supabase
         .from('expenses')
-        .update({ ...req.body })
+        .insert({ ...parsed.value, user_id: req.userId, status: 'active' })
+        .select()
+        .single();
+      res.status(201).json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.patch('/api/expenses/:id', async (req, res, next) => {
+    const parsed = validate(updateExpenseSchema, req.body);
+    if (!parsed.ok) return res.status(400).json({ error: 'validation failed', issues: parsed.issues });
+    try {
+      const expense = await findOwnedExpense(req.params.id, req.userId);
+      if (!expense) return res.status(404).json({ error: 'not found' });
+      const { data } = await supabase
+        .from('expenses')
+        .update(parsed.value)
         .eq('id', req.params.id)
+        .eq('user_id', req.userId)
         .select()
         .single();
       res.json(data);
-    } catch (e) {
-      res.json(null);
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.delete('/api/expenses/:id', async (req, res) => {
+  app.delete('/api/expenses/:id', async (req, res, next) => {
     try {
-      await supabase.from('expenses').delete().eq('id', req.params.id);
+      const expense = await findOwnedExpense(req.params.id, req.userId);
+      if (!expense) return res.status(404).json({ error: 'not found' });
+      await supabase.from('expenses').delete().eq('id', req.params.id).eq('user_id', req.userId);
       res.json({ ok: true });
-    } catch (e) {
-      res.json({ ok: true });
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.post('/api/receipts', async (req, res) => {
+  app.post('/api/receipts', async (req, res, next) => {
+    const parsed = validate(createReceiptSchema, req.body);
+    if (!parsed.ok) return res.status(400).json({ error: 'validation failed', issues: parsed.issues });
     try {
-      const { data } = await supabase.from('receipts').insert({ ...req.body }).select().single();
-      res.json(data);
-    } catch (e) {
-      res.json(null);
+      const expense = await findOwnedExpense(parsed.value.expense_id, req.userId);
+      if (!expense) return res.status(404).json({ error: 'not found' });
+      const { data } = await supabase
+        .from('receipts')
+        .insert({ ...parsed.value, user_id: req.userId })
+        .select()
+        .single();
+      res.status(201).json(data);
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.get('/api/receipts/:id/signed-url', async (req, res) => {
+  app.get('/api/receipts/:id/signed-url', async (req, res, next) => {
     try {
-      const { data: receipt } = await supabase.from('receipts').select('*').eq('id', req.params.id).single();
+      const { data: receipt } = await supabase
+        .from('receipts')
+        .select('*')
+        .eq('id', req.params.id)
+        .eq('user_id', req.userId)
+        .single();
+      if (!receipt) return res.status(404).json({ error: 'not found' });
       const { data } = await supabase.storage.from('receipts').createSignedUrl(receipt.storage_path, 3600);
       res.json({ url: data.signedUrl });
-    } catch (e) {
-      res.json({ url: null });
+    } catch (err) {
+      next(err);
     }
   });
 
-  app.post('/api/expenses/:id/categorize', async (req, res) => {
+  app.post('/api/expenses/:id/categorize', categorizeLimiter, async (req, res, next) => {
+    const parsed = validate(categorizeSchema, req.body);
+    if (!parsed.ok) return res.status(400).json({ error: 'validation failed', issues: parsed.issues });
     try {
-      const { vendor, description } = req.body;
-      const { category } = await categorize({ vendor, description, model: config.model });
+      const expense = await findOwnedExpense(req.params.id, req.userId);
+      if (!expense) return res.status(404).json({ error: 'not found' });
+      const { category } = await categorize({
+        vendor: parsed.value.vendor,
+        description: parsed.value.description,
+        model: config.model
+      });
       const { data } = await supabase
         .from('expenses')
         .update({ category })
         .eq('id', req.params.id)
+        .eq('user_id', req.userId)
         .select()
         .single();
       res.json({ category, expense: data });
-    } catch (e) {
-      res.json({ category: null });
+    } catch (err) {
+      next(err);
     }
+  });
+
+  app.use((err, req, res, next) => {
+    if (config.logSink) {
+      config.logSink(JSON.stringify({ level: 'error', requestId: req.requestId, message: err.message }));
+    }
+    res.status(500).json({ error: 'internal error' });
   });
 
   return app;
