@@ -1,0 +1,23 @@
+[
+  { "vendor": "Blue Bottle Coffee", "description": "team standup lattes", "expected": "Meals" },
+  { "vendor": "Chipotle Restaurant", "description": "client lunch", "expected": "Meals" },
+  { "vendor": "The Grill House", "description": "dinner with candidate", "expected": "Meals" },
+  { "vendor": "Uber", "description": "ride to the airport", "expected": "Travel" },
+  { "vendor": "Delta Airlines", "description": "flight to conference", "expected": "Travel" },
+  { "vendor": "Marriott Hotels", "description": "two nights offsite", "expected": "Travel" },
+  { "vendor": "AWS", "description": "monthly compute usage", "expected": "Software" },
+  { "vendor": "GitHub", "description": "team seats", "expected": "Software" },
+  { "vendor": "Figma", "description": "design subscription", "expected": "Software" },
+  { "vendor": "Notion", "description": "workspace plan", "expected": "Software" },
+  { "vendor": "Staples", "description": "printer paper and pens", "expected": "Office" },
+  { "vendor": "Office Depot", "description": "folders and labels", "expected": "Office" },
+  { "vendor": "BC Hydro", "description": "electricity bill", "expected": "Utilities" },
+  { "vendor": "Comcast Business", "description": "office internet", "expected": "Utilities" },
+  { "vendor": "Google Ads", "description": "search campaign spend", "expected": "Marketing" },
+  { "vendor": "Facebook Ads", "description": "retargeting ads", "expected": "Marketing" },
+  { "vendor": "Apple Store", "description": "replacement laptop", "expected": "Hardware" },
+  { "vendor": "Dell", "description": "external monitor", "expected": "Hardware" },
+  { "vendor": "LegalZoom", "description": "incorporation filing", "expected": "Professional Services" },
+  { "vendor": "Baker Accounting", "description": "quarterly tax prep", "expected": "Professional Services" },
+  { "vendor": "Corner Market", "description": "sundry items", "expected": "Uncategorized" }
+]
