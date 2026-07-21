@@ -1,0 +1,29 @@
+# Full suite run against the MAIN branch (after hardening)
+# Reproduce: git checkout main && npm install && npm test
+# Every previously-demonstrated hole is now closed; the same scenarios assert denial.
+# branch: main (hardened)
+
+
+> receiptly@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.9 [repo root]
+
+ ✓ tests/security/secrets.test.js (5 tests) 2ms
+ ✓ tests/security/rls-policy.test.js (7 tests) 2ms
+ ✓ tests/unit/categorizer.test.js (4 tests) 2ms
+ ✓ tests/unit/redact.test.js (6 tests) 2ms
+ ✓ tests/security/validation.test.js (6 tests) 39ms
+ ✓ tests/security/rate-limit.test.js (2 tests) 46ms
+ ✓ tests/security/access-control.test.js (11 tests) 56ms
+ ✓ tests/security/storage-policy.test.js (4 tests) 2ms
+ ✓ tests/security/policy-lint.test.js (3 tests) 1ms
+ ✓ tests/eval/eval.test.js (2 tests) 2ms
+ ✓ tests/security/logging.test.js (1 test) 12ms
+
+ Test Files  11 passed (11)
+      Tests  51 passed (51)
+   Start at  19:44:34
+   Duration  584ms (transform 161ms, setup 0ms, collect 942ms, tests 167ms, environment 1ms, prepare 454ms)
+

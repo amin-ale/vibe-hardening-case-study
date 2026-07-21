@@ -1,0 +1,22 @@
+# Exploit suite run against the BEFORE branch (vibe-coded delivery)
+# Reproduce: git checkout before && npm install && npm test
+# Every test here PASSES by demonstrating a live vulnerability.
+# branch: before (audit instrumentation on top of the vibe-coded delivery)
+
+
+> receiptly@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.9 [repo root]
+
+ ✓ tests/exploits/config.test.js (9 tests) 2ms
+ ✓ tests/exploits/storage-and-input.test.js (3 tests) 17ms
+ ✓ tests/exploits/authz.test.js (6 tests) 23ms
+ ✓ tests/exploits/ai.test.js (3 tests) 38ms
+
+ Test Files  4 passed (4)
+      Tests  21 passed (21)
+   Start at  19:14:46
+   Duration  264ms (transform 32ms, setup 0ms, collect 215ms, tests 80ms, environment 0ms, prepare 126ms)
+
