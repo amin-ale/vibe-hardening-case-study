@@ -24,6 +24,8 @@ This is a portfolio piece built on a synthetic app. Findings here are point-in-t
 
 Full itemized list with severities and exploit walkthroughs: [`VULNERABILITIES.md`](./VULNERABILITIES.md).
 
+The config-level holes on the `before` branch (service-role key in the client, secrets in a committed `.env`, missing RLS, public bucket, wildcard CORS, unthrottled routes) are also caught automatically by [vibe-audit](../vibe-audit), a static misconfiguration scanner I maintain; this branch is one of its field-test targets.
+
 ## Architecture (main)
 
 ```mermaid
