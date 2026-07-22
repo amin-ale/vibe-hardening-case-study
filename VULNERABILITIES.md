@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 51 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 52 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 

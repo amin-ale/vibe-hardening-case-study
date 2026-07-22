@@ -1,6 +1,6 @@
 # Receiptly: vibe-code hardening case study
 
-[![CI](https://github.com/OWNER/vibe-hardening-case-study/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/vibe-hardening-case-study/actions/workflows/ci.yml)
+[![CI](https://github.com/amin-ale/vibe-hardening-case-study/actions/workflows/ci.yml/badge.svg)](https://github.com/amin-ale/vibe-hardening-case-study/actions/workflows/ci.yml)
 
 Receiptly is a small expense-tracking SaaS (Vite + React + Supabase + an AI categorizer) generated the way an AI app-builder ships it. This repository is a two-branch before/after case study: the `before` branch is the app exactly as delivered: service-role key in the browser, no auth, broken object-level authorization, no row-level security, a public storage bucket, zero tests. The `main` branch is the same product after a hardening pass, with every hole closed and a test suite that proves it. The point of the repo is the diff, and the exploit tests that go from green-because-it-leaks to green-because-it-is-blocked.
 
@@ -20,11 +20,11 @@ This is a portfolio piece built on a synthetic app. Findings here are point-in-t
 | CORS | `*` | origin allowlist |
 | Errors / logging | swallowed, empty bodies | structured JSON logs, no secret leakage |
 | AI feature | raw PII sent to the model, output written verbatim | PII redacted, output constrained to an allowlist |
-| Tests | none | 51 passing (see below) |
+| Tests | none | 52 passing (see below) |
 
 Full itemized list with severities and exploit walkthroughs: [`VULNERABILITIES.md`](./VULNERABILITIES.md).
 
-The config-level holes on the `before` branch (service-role key in the client, secrets in a committed `.env`, missing RLS, public bucket, wildcard CORS, unthrottled routes) are also caught automatically by [vibe-audit](../vibe-audit), a static misconfiguration scanner I maintain; this branch is one of its field-test targets.
+The config-level holes on the `before` branch (service-role key in the client, secrets in a committed `.env`, missing RLS, public bucket, wildcard CORS, unthrottled routes) are also caught automatically by [vibe-audit](https://github.com/amin-ale/vibe-audit), a static misconfiguration scanner I maintain; this branch is one of its field-test targets.
 
 ## Architecture (main)
 
@@ -68,14 +68,14 @@ Stripe is not used here; where third-party keys appear they are placeholders. De
 ## Tests and checks
 
 ```bash
-npm test           # vitest: 51 tests across access control, validation, rate limiting,
+npm test           # vitest: 52 tests across access control, validation, rate limiting,
                    # logging, RLS policy evaluation, storage policy, secrets, redaction, eval
 npm run policy-lint # parses the SQL migrations, fails if any table lacks RLS + policies
 npm run eval        # scores the AI categorizer against a labeled dataset
 ```
 
 - `npm run policy-lint` output: `4 tables, every table has RLS enabled with at least one policy`.
-- `npm run eval` output: `21/21 correct (accuracy 100.0%)` against the offline deterministic model in `tests/helpers/fakeModel.js`. Swap in the real Anthropic provider (`server/lib/anthropicProvider.js`) to score the live model.
+- `npm run eval` output: `21/21 correct (accuracy 100.0%)`. This number is an offline regression check of the eval harness against the deterministic rule-based stand-in in `tests/helpers/fakeModel.js`: it verifies the harness, the prompt assembly, and the category allowlist stay wired correctly, and is not a measurement of any real LLM's accuracy. Swap in the real Anthropic provider (`server/lib/anthropicProvider.js`) to score the live model against the same dataset.
 
 The tests are fully offline: Supabase is faked in-memory (`tests/helpers/fakeSupabase.js`) and the model is a deterministic stand-in, so the suite is reproducible without any keys.
 
@@ -83,7 +83,7 @@ The tests are fully offline: Supabase is faked in-memory (`tests/helpers/fakeSup
 
 ```bash
 git checkout before && npm install && npm test   # 21 exploit tests pass by demonstrating the holes
-git checkout main   && npm install && npm test   # 51 tests pass, every hole closed
+git checkout main   && npm install && npm test   # 52 tests pass, every hole closed
 ```
 
 Captured transcripts of both runs live in [`docs/before-test-run.txt`](./docs/before-test-run.txt) and [`docs/after-test-run.txt`](./docs/after-test-run.txt).
@@ -105,4 +105,4 @@ docs/                   captured before/after test transcripts
 
 ## Hire me
 
-I harden AI-built SaaS apps (Lovable / Bolt / Cursor) for production: RLS and access control, secrets hygiene, input validation, rate limiting, and eval-gated AI features. Available for fixed-price audits and stabilization work: portfolio and contact at [your-portfolio-site.example](https://your-portfolio-site.example).
+I harden AI-built SaaS apps (Lovable / Bolt / Cursor) for production: RLS and access control, secrets hygiene, input validation, rate limiting, and eval-gated AI features. Available for fixed-price audits and stabilization work: portfolio and contact at [https://amin-ale.github.io/portfolio-site](https://amin-ale.github.io/portfolio-site), or email [amin.ale.business@gmail.com](mailto:amin.ale.business@gmail.com).
