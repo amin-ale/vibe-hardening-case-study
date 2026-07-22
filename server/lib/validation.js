@@ -31,10 +31,7 @@ export const createReceiptSchema = z.object({
   size_bytes: z.number().int().nonnegative().max(50_000_000).optional()
 });
 
-export const categorizeSchema = z.object({
-  vendor: z.string().trim().min(1).max(200),
-  description: z.string().trim().max(2000).optional().default('')
-});
+export const categorizeSchema = z.object({});
 
 export function validate(schema, body) {
   const result = schema.safeParse(body ?? {});

@@ -157,8 +157,8 @@ export function createApp({ supabase, config = {} } = {}) {
       const expense = await findOwnedExpense(req.params.id, req.userId);
       if (!expense) return res.status(404).json({ error: 'not found' });
       const { category } = await categorize({
-        vendor: parsed.value.vendor,
-        description: parsed.value.description,
+        vendor: expense.vendor,
+        description: expense.description,
         model: config.model
       });
       const { data } = await supabase

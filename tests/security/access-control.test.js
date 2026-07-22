@@ -4,6 +4,7 @@ import { makeApp } from '../helpers/makeApp.js';
 import { bearer } from '../helpers/auth.js';
 import {
   ATTACKER_ID,
+  ATTACKER_EXPENSE_ID,
   VICTIM_ID,
   VICTIM_EXPENSE_ID,
   VICTIM_RECEIPT_ID
@@ -111,5 +112,16 @@ describe('object level authorization', () => {
       .set('Authorization', bearer(VICTIM_ID));
     expect(res.status).toBe(200);
     expect(res.body.url).toMatch(/^https:\/\/storage\.test\/receipts\//);
+  });
+
+  it('categorizes the stored expense and ignores attacker-supplied body fields', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .post(`/api/expenses/${ATTACKER_EXPENSE_ID}/categorize`)
+      .set('Authorization', bearer(ATTACKER_ID))
+      .send({ vendor: 'Uber', description: 'airport flight' });
+    expect(res.status).toBe(200);
+    expect(res.body.category).toBe('Meals');
+    expect(res.body.expense.category).toBe('Meals');
   });
 });
