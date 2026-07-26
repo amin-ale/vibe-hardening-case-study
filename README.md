@@ -1,4 +1,4 @@
-# Receiptly: vibe-code hardening case study
+# Receiptly: vibe coding security audit and hardening case study
 
 [![CI](https://github.com/amin-ale/vibe-hardening-case-study/actions/workflows/ci.yml/badge.svg)](https://github.com/amin-ale/vibe-hardening-case-study/actions/workflows/ci.yml)
 
