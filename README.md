@@ -19,8 +19,8 @@ This is a portfolio piece built on a synthetic app. Findings here are point-in-t
 | Rate limiting | none | per-user window on the AI endpoint |
 | CORS | `*` | origin allowlist |
 | Errors / logging | swallowed, empty bodies | structured JSON logs, no secret leakage; database failures surfaced, never reported as success |
-| AI feature | raw PII sent to the model, output written verbatim | PII redacted, output constrained to an allowlist |
-| Tests | none | 74 passing (see below) |
+| AI feature | raw PII sent to the model, output written verbatim | PII redacted, category constrained to an allowlist on every write path |
+| Tests | none | 77 passing (see below) |
 
 Full itemized list with severities and exploit walkthroughs: [`VULNERABILITIES.md`](./VULNERABILITIES.md).
 
@@ -70,7 +70,7 @@ Stripe is not used here; where third-party keys appear they are placeholders. De
 ## Tests and checks
 
 ```bash
-npm test           # vitest: 74 tests across access control, storage-object ownership, validation,
+npm test           # vitest: 77 tests across access control, storage-object ownership, validation,
                    # rate limiting, logging, database-failure handling, RLS policy evaluation,
                    # storage policy, secrets, redaction, eval
 npm run policy-lint # parses the SQL migrations, fails if any table lacks RLS + policies, or if any
@@ -87,7 +87,7 @@ The tests are fully offline: Supabase is faked in-memory (`tests/helpers/fakeSup
 
 ```bash
 git checkout before && npm install && npm test   # 21 exploit tests pass by demonstrating the holes
-git checkout main   && npm install && npm test   # 74 tests pass, every hole closed
+git checkout main   && npm install && npm test   # 77 tests pass, every hole closed
 ```
 
 Captured transcripts of both runs live in [`docs/before-test-run.txt`](./docs/before-test-run.txt) and [`docs/after-test-run.txt`](./docs/after-test-run.txt).

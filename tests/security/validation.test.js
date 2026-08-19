@@ -3,6 +3,7 @@ import request from 'supertest';
 import { makeApp } from '../helpers/makeApp.js';
 import { bearer } from '../helpers/auth.js';
 import { ATTACKER_ID, ATTACKER_EXPENSE_ID } from '../helpers/seed.js';
+import { ALLOWED_CATEGORIES } from '../../server/lib/categorizer.js';
 
 const auth = bearer(ATTACKER_ID);
 
@@ -50,6 +51,39 @@ describe('input validation', () => {
       .set('Authorization', auth)
       .send({});
     expect(res.status).toBe(400);
+  });
+
+  it('rejects a category outside the AI allowlist on update', async () => {
+    // The categorizer constrains what the MODEL may write; without this the client is unconstrained
+    // and PATCH can put anything in the same column.
+    const { app } = makeApp();
+    const res = await request(app)
+      .patch(`/api/expenses/${ATTACKER_EXPENSE_ID}`)
+      .set('Authorization', auth)
+      .send({ category: 'Not-An-Allowed-Category <script>' });
+    expect(res.status).toBe(400);
+    expect(res.body.issues.map((issue) => issue.path)).toContain('category');
+  });
+
+  it('accepts a category that is on the allowlist', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .patch(`/api/expenses/${ATTACKER_EXPENSE_ID}`)
+      .set('Authorization', auth)
+      .send({ category: 'Travel' });
+    expect(res.status).toBe(200);
+    expect(res.body.category).toBe('Travel');
+  });
+
+  it('keeps the update allowlist in step with the categorizer', async () => {
+    const { app } = makeApp();
+    for (const category of ALLOWED_CATEGORIES) {
+      const res = await request(app)
+        .patch(`/api/expenses/${ATTACKER_EXPENSE_ID}`)
+        .set('Authorization', auth)
+        .send({ category });
+      expect(res.status).toBe(200);
+    }
   });
 
   it('accepts a well formed expense', async () => {

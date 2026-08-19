@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ALLOWED_CATEGORIES } from './categorizer.js';
 
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -19,7 +20,10 @@ export const updateExpenseSchema = z
     currency: currency.optional(),
     description: z.string().trim().max(2000).optional(),
     spent_on: isoDate.optional(),
-    category: z.string().trim().max(60).optional()
+    // Same allowlist the categorizer constrains the model to. Without this the model output is
+    // policed but the client is not, and PATCH can write anything into the column the AI feature
+    // is supposed to own.
+    category: z.enum(ALLOWED_CATEGORIES).optional()
   })
   .refine((value) => Object.keys(value).length > 0, { message: 'no fields to update' });
 

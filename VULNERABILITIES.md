@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 74 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 77 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -176,6 +176,8 @@ Whatever string the model returned was written straight into the `category` colu
 **Exploit.** A prompt-injected or misbehaving model can write arbitrary content into stored data.
 
 **Fix.** The categorizer constrains the model's answer to a fixed allowlist and falls back to `Uncategorized` for anything off-list.
+
+The model is not the only writer of that column. `PATCH /api/expenses/:id` accepts a `category` straight from the client, so policing the model alone leaves the field unconstrained by the shorter route. `updateExpenseSchema` now validates against the same `ALLOWED_CATEGORIES` the categorizer uses, imported from one place so the two cannot drift.
 
 ---
 
