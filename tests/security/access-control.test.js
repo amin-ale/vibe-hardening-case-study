@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { makeApp } from '../helpers/makeApp.js';
-import { bearer } from '../helpers/auth.js';
+import { bearer, JWT_SECRET } from '../helpers/auth.js';
+import { signJwt } from '../../server/lib/jwt.js';
 import { makeSeed } from '../helpers/seed.js';
 import {
   ATTACKER_ID,
@@ -23,6 +24,22 @@ describe('authentication', () => {
     const res = await request(app)
       .get('/api/expenses')
       .set('Authorization', 'Bearer not.a.real.jwt');
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects an expired token', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .get('/api/expenses')
+      .set('Authorization', bearer(ATTACKER_ID, { expiresInSeconds: -10 }));
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a token minted for a different audience', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .get('/api/expenses')
+      .set('Authorization', `Bearer ${signJwt({ sub: ATTACKER_ID, aud: 'some-other-app' }, JWT_SECRET)}`);
     expect(res.status).toBe(401);
   });
 

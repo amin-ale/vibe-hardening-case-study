@@ -10,22 +10,23 @@
 
  RUN  v2.1.9 [repo root]
 
- ✓ tests/unit/categorizer.test.js (4 tests) 7ms
+ ✓ tests/unit/jwt.test.js (12 tests) 10ms
  ✓ tests/security/rls-policy.test.js (7 tests) 7ms
- ✓ tests/security/secrets.test.js (5 tests) 43ms
- ✓ tests/unit/storagePath.test.js (6 tests) 6ms
- ✓ tests/security/db-errors.test.js (11 tests) 108ms
- ✓ tests/security/policy-lint.test.js (5 tests) 7ms
- ✓ tests/security/access-control.test.js (15 tests) 179ms
- ✓ tests/security/rate-limit.test.js (2 tests) 96ms
- ✓ tests/unit/redact.test.js (6 tests) 23ms
- ✓ tests/security/validation.test.js (9 tests) 254ms
- ✓ tests/security/storage-policy.test.js (4 tests) 56ms
- ✓ tests/eval/eval.test.js (2 tests) 5ms
- ✓ tests/security/logging.test.js (1 test) 13ms
+ ✓ tests/unit/categorizer.test.js (4 tests) 9ms
+ ✓ tests/security/secrets.test.js (5 tests) 57ms
+ ✓ tests/unit/storagePath.test.js (6 tests) 4ms
+ ✓ tests/security/policy-lint.test.js (5 tests) 3ms
+ ✓ tests/security/validation.test.js (9 tests) 95ms
+ ✓ tests/unit/redact.test.js (6 tests) 3ms
+ ✓ tests/security/db-errors.test.js (11 tests) 271ms
+ ✓ tests/security/access-control.test.js (17 tests) 353ms
+ ✓ tests/security/storage-policy.test.js (4 tests) 18ms
+ ✓ tests/eval/eval.test.js (2 tests) 4ms
+ ✓ tests/security/rate-limit.test.js (2 tests) 178ms
+ ✓ tests/security/logging.test.js (1 test) 46ms
 
- Test Files  13 passed (13)
-      Tests  77 passed (77)
-   Start at  20:58:17
-   Duration  2.30s (transform 263ms, setup 0ms, collect 3.97s, tests 803ms, environment 4ms, prepare 2.73s)
+ Test Files  14 passed (14)
+      Tests  91 passed (91)
+   Start at  21:09:37
+   Duration  2.29s (transform 292ms, setup 0ms, collect 3.30s, tests 1.06s, environment 48ms, prepare 2.46s)
 

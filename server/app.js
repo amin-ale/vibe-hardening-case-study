@@ -37,7 +37,7 @@ export function createApp({ supabase, config = {} } = {}) {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-  app.use('/api', makeAuthMiddleware({ jwtSecret: config.jwtSecret }));
+  app.use('/api', makeAuthMiddleware({ jwtSecret: config.jwtSecret, audience: config.jwtAudience }));
 
   const categorizeLimiter = makeRateLimiter(config.rateLimit || { windowMs: 60_000, max: 20 });
 

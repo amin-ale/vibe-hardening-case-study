@@ -10,7 +10,7 @@ This is a portfolio piece built on a synthetic app. Findings here are point-in-t
 
 | | `before` | `main` (default) |
 |---|---|---|
-| Identity | client-supplied `x-user-id` header | verified Supabase JWT (`Authorization: Bearer`) |
+| Identity | client-supplied `x-user-id` header | verified Supabase JWT (`Authorization: Bearer`), claims checked |
 | Object authorization | none (read/write anyone's rows by id) | ownership check on every resource route |
 | Row-level security | off on `expenses`/`receipts`/`categories`; `using (true)` on `profiles` | enabled on every table, owner-scoped policies |
 | Secrets | service-role key in the browser bundle, `.env` committed | anon key in the browser, service role server-only, `.env` ignored |
@@ -20,7 +20,7 @@ This is a portfolio piece built on a synthetic app. Findings here are point-in-t
 | CORS | `*` | origin allowlist |
 | Errors / logging | swallowed, empty bodies | structured JSON logs, no secret leakage; database failures surfaced, never reported as success |
 | AI feature | raw PII sent to the model, output written verbatim | PII redacted, category constrained to an allowlist on every write path |
-| Tests | none | 77 passing (see below) |
+| Tests | none | 91 passing (see below) |
 
 Full itemized list with severities and exploit walkthroughs: [`VULNERABILITIES.md`](./VULNERABILITIES.md).
 
@@ -44,7 +44,7 @@ flowchart LR
   api --> cat --> claude
 ```
 
-The API verifies the caller's JWT, derives the user id from the token (never a header), and scopes every query to that user. Row-level security is the second, independent layer: even a raw client with the anon key is denied cross-tenant rows by the database.
+The API verifies the caller's JWT, checks its claims (algorithm, expiry, audience, role), derives the user id from the token (never a header), and scopes every query to that user. Row-level security is the second, independent layer: even a raw client with the anon key is denied cross-tenant rows by the database.
 
 One caveat worth stating plainly: the API holds the **service-role** key, so RLS is a second layer for a raw anon client, not for the API itself. Anything the server reaches for on the caller's behalf, including storage object keys, has to be ownership-checked in the handler (`server/lib/storagePath.js`).
 
@@ -70,7 +70,7 @@ Stripe is not used here; where third-party keys appear they are placeholders. De
 ## Tests and checks
 
 ```bash
-npm test           # vitest: 77 tests across access control, storage-object ownership, validation,
+npm test           # vitest: 91 tests across access control, storage-object ownership, validation,
                    # rate limiting, logging, database-failure handling, RLS policy evaluation,
                    # storage policy, secrets, redaction, eval
 npm run policy-lint # parses the SQL migrations, fails if any table lacks RLS + policies, or if any
@@ -87,7 +87,7 @@ The tests are fully offline: Supabase is faked in-memory (`tests/helpers/fakeSup
 
 ```bash
 git checkout before && npm install && npm test   # 21 exploit tests pass by demonstrating the holes
-git checkout main   && npm install && npm test   # 77 tests pass, every hole closed
+git checkout main   && npm install && npm test   # 91 tests pass, every hole closed
 ```
 
 Captured transcripts of both runs live in [`docs/before-test-run.txt`](./docs/before-test-run.txt) and [`docs/after-test-run.txt`](./docs/after-test-run.txt).

@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 77 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 91 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -58,6 +58,8 @@ The API had no auth. It read the acting user from an `x-user-id` request header 
 **Exploit.** `curl -H 'x-user-id: <any-user-id>' /api/expenses` returns that user's data. Omit the header entirely and single-record routes still respond.
 
 **Fix.** `server/lib/auth.js` requires an `Authorization: Bearer <jwt>`, verifies the Supabase-style HS256 signature (`server/lib/jwt.js`), and derives the user id from the token's `sub` claim. Missing or forged tokens get 401.
+
+A valid signature is not the same as a valid token. Supabase signs the **anon and service-role API keys with the same project secret**, so both verify against it: what separates them from a user token is their claims, not their signature. `verifyJwt` therefore requires `exp` to be present *and* numeric (left optional a token never expires; typed loosely, `exp: "1787000000"` skips the comparison), requires `aud` to match the expected audience, honours `nbf`, refuses the `anon` and `service_role` roles, and rejects a token whose header relabels the algorithm. The signature is still recomputed as HS256 rather than read from the header, which is what makes `alg: none` a signature failure rather than a bypass.
 
 ## V-04: BOLA read on `GET /api/expenses/:id` (High)
 
