@@ -1,13 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (rel) => readFileSync(root + rel, 'utf8');
 
+const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+
+const isGitCheckout = (() => {
+  try {
+    return git(['rev-parse', '--is-inside-work-tree']).trim() === 'true';
+  } catch {
+    return false;
+  }
+})();
+
 describe('secret hygiene', () => {
-  it('does not ship a committed .env file', () => {
-    expect(existsSync(root + '.env')).toBe(false);
+  // What matters is whether .env is TRACKED, not whether it exists on disk: the quickstart tells
+  // you to `cp .env.example .env`, and a local .env is the correct state for a developer.
+  it.skipIf(!isGitCheckout)('does not track a .env file in version control', () => {
+    expect(git(['ls-files', '--', '.env', '**/.env']).trim()).toBe('');
   });
 
   it('ignores .env in version control', () => {
