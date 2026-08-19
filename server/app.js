@@ -4,6 +4,7 @@ import { makeAuthMiddleware } from './lib/auth.js';
 import { makeRateLimiter } from './lib/rateLimit.js';
 import { makeLogger } from './lib/logger.js';
 import { isOwnedStoragePath, ownedStoragePrefix } from './lib/storagePath.js';
+import { unwrap, unwrapRequired } from './lib/supabaseResult.js';
 import {
   validate,
   createExpenseSchema,
@@ -40,24 +41,26 @@ export function createApp({ supabase, config = {} } = {}) {
 
   const categorizeLimiter = makeRateLimiter(config.rateLimit || { windowMs: 60_000, max: 20 });
 
+  // maybeSingle, not single: with single() supabase-js reports "no rows" as an ERROR, so a
+  // legitimate 404 would arrive here as a database failure once errors are honoured.
   const findOwnedExpense = async (id, userId) => {
-    const { data } = await supabase
+    const result = await supabase
       .from('expenses')
       .select('*')
       .eq('id', id)
       .eq('user_id', userId)
-      .single();
-    return data || null;
+      .maybeSingle();
+    return unwrap('expenses.select', result) || null;
   };
 
   app.get('/api/expenses', async (req, res, next) => {
     try {
-      const { data } = await supabase
+      const result = await supabase
         .from('expenses')
         .select('*')
         .eq('user_id', req.userId)
         .order('spent_on', { ascending: false });
-      res.json(data || []);
+      res.json(unwrap('expenses.select', result) || []);
     } catch (err) {
       next(err);
     }
@@ -77,12 +80,12 @@ export function createApp({ supabase, config = {} } = {}) {
     const parsed = validate(createExpenseSchema, req.body);
     if (!parsed.ok) return res.status(400).json({ error: 'validation failed', issues: parsed.issues });
     try {
-      const { data } = await supabase
+      const created = await supabase
         .from('expenses')
         .insert({ ...parsed.value, user_id: req.userId, status: 'active' })
         .select()
         .single();
-      res.status(201).json(data);
+      res.status(201).json(unwrapRequired('expenses.insert', created));
     } catch (err) {
       next(err);
     }
@@ -94,14 +97,14 @@ export function createApp({ supabase, config = {} } = {}) {
     try {
       const expense = await findOwnedExpense(req.params.id, req.userId);
       if (!expense) return res.status(404).json({ error: 'not found' });
-      const { data } = await supabase
+      const updated = await supabase
         .from('expenses')
         .update(parsed.value)
         .eq('id', req.params.id)
         .eq('user_id', req.userId)
         .select()
         .single();
-      res.json(data);
+      res.json(unwrapRequired('expenses.update', updated));
     } catch (err) {
       next(err);
     }
@@ -111,7 +114,10 @@ export function createApp({ supabase, config = {} } = {}) {
     try {
       const expense = await findOwnedExpense(req.params.id, req.userId);
       if (!expense) return res.status(404).json({ error: 'not found' });
-      await supabase.from('expenses').delete().eq('id', req.params.id).eq('user_id', req.userId);
+      unwrap(
+        'expenses.delete',
+        await supabase.from('expenses').delete().eq('id', req.params.id).eq('user_id', req.userId)
+      );
       res.json({ ok: true });
     } catch (err) {
       next(err);
@@ -130,12 +136,12 @@ export function createApp({ supabase, config = {} } = {}) {
           issues: [{ path: 'storage_path', message: `must start with ${ownedStoragePrefix(req.userId)}` }]
         });
       }
-      const { data } = await supabase
+      const created = await supabase
         .from('receipts')
         .insert({ ...parsed.value, user_id: req.userId })
         .select()
         .single();
-      res.status(201).json(data);
+      res.status(201).json(unwrapRequired('receipts.insert', created));
     } catch (err) {
       next(err);
     }
@@ -143,20 +149,21 @@ export function createApp({ supabase, config = {} } = {}) {
 
   app.get('/api/receipts/:id/signed-url', async (req, res, next) => {
     try {
-      const { data: receipt } = await supabase
-        .from('receipts')
-        .select('*')
-        .eq('id', req.params.id)
-        .eq('user_id', req.userId)
-        .single();
+      const receipt = unwrap(
+        'receipts.select',
+        await supabase.from('receipts').select('*').eq('id', req.params.id).eq('user_id', req.userId).maybeSingle()
+      );
       if (!receipt) return res.status(404).json({ error: 'not found' });
       // Re-check the object key, not just the row: a row stored before this check existed
       // could still point at another tenant's object, and the service-role client would sign it.
       if (!isOwnedStoragePath(receipt.storage_path, req.userId)) {
         return res.status(404).json({ error: 'not found' });
       }
-      const { data } = await supabase.storage.from('receipts').createSignedUrl(receipt.storage_path, 3600);
-      res.json({ url: data.signedUrl });
+      const signed = unwrapRequired(
+        'storage.createSignedUrl',
+        await supabase.storage.from('receipts').createSignedUrl(receipt.storage_path, 3600)
+      );
+      res.json({ url: signed.signedUrl });
     } catch (err) {
       next(err);
     }
@@ -173,14 +180,14 @@ export function createApp({ supabase, config = {} } = {}) {
         description: expense.description,
         model: config.model
       });
-      const { data } = await supabase
+      const updated = await supabase
         .from('expenses')
         .update({ category })
         .eq('id', req.params.id)
         .eq('user_id', req.userId)
         .select()
         .single();
-      res.json({ category, expense: data });
+      res.json({ category, expense: unwrapRequired('expenses.update', updated) });
     } catch (err) {
       next(err);
     }

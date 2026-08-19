@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 61 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 72 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -156,6 +156,8 @@ Every handler wrapped its body in `try/catch` and returned an empty body on erro
 **Exploit.** Not directly exploitable, but it masks attacks and outages and makes incident response blind.
 
 **Fix.** Handlers forward errors to a central handler that returns a 500 and emits a structured log line. `server/lib/logger.js` logs one JSON record per request with a request id, status, and duration, and redacts the `Authorization`, `Cookie`, and other sensitive headers so tokens never land in logs.
+
+Replacing the swallowing `try`/`catch` is only half of it, because supabase-js reports failures as a **value** on the result rather than as a thrown exception. `const { data } = await supabase...` discards that value and the handler proceeds on `undefined`: a failed insert answers `201` with an empty body and a failed select answers "you have no expenses". A `try`/`catch` around the call never fires. `server/lib/supabaseResult.js` unwraps every result and throws when the error is set, or when a write that must return a row returns none, so the failure reaches the 500 handler instead of being reported as success. Ownership lookups use `maybeSingle()`, where absence is a legitimate 404, so a real miss is still distinguishable from a database failure. `tests/security/db-errors.test.js` injects a failure into each query and asserts the route denies.
 
 ## V-18: Raw PII sent to the model (Medium)
 
