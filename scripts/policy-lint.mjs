@@ -12,10 +12,13 @@ const problems = lintPolicies(parsed);
 
 if (problems.length > 0) {
   for (const problem of problems) {
-    console.error(`FAIL  ${problem.table}: ${problem.issue}`);
+    const where = problem.policy ? `${problem.table} "${problem.policy}"` : problem.table;
+    console.error(`FAIL  ${where}: ${problem.issue}`);
   }
   console.error(`policy-lint: ${problems.length} problem(s) across ${parsed.tables.size} tables`);
   process.exit(1);
 }
 
-console.log(`policy-lint: ${parsed.tables.size} tables, every table has RLS enabled with at least one policy`);
+console.log(
+  `policy-lint: ${parsed.tables.size} tables, every table has RLS enabled with at least one policy and no permissive predicate`
+);

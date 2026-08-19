@@ -90,6 +90,49 @@ export function canAccess({ policies, table, command, authUid, row }) {
   });
 }
 
+// Which expression actually gates each command. INSERT is gated by WITH CHECK; the rest by USING.
+const GATING_EXPRESSION = { insert: 'withCheck', select: 'using', update: 'using', delete: 'using', all: 'using' };
+
+export function isTautology(expression) {
+  if (expression == null) return false;
+  let normalized = String(expression).replace(/\s+/g, ' ').trim().toLowerCase();
+  while (normalized.startsWith('(') && normalized.endsWith(')')) {
+    normalized = normalized.slice(1, -1).trim();
+  }
+  return normalized === 'true';
+}
+
+// RLS enabled with a policy attached is NOT the same as RLS enforcing anything: a policy whose
+// predicate is `true` (or absent) admits every row. That is the shape of V-12, so the lint has to
+// judge the predicate, not just count policies.
+export function lintPermissivePolicies(policies) {
+  const problems = [];
+  for (const policy of policies) {
+    const gating = GATING_EXPRESSION[policy.command] || 'using';
+    const expression = policy[gating];
+
+    if (expression == null) {
+      problems.push({
+        table: policy.table,
+        policy: policy.name,
+        issue: `policy for ${policy.command} has no ${gating === 'withCheck' ? 'with check' : 'using'} predicate, so it admits every row`
+      });
+      continue;
+    }
+
+    for (const slot of ['using', 'withCheck']) {
+      if (isTautology(policy[slot])) {
+        problems.push({
+          table: policy.table,
+          policy: policy.name,
+          issue: `permissive ${slot === 'withCheck' ? 'with check' : 'using'} predicate (true) admits every row`
+        });
+      }
+    }
+  }
+  return problems;
+}
+
 export function lintPolicies(parsed) {
   const problems = [];
   for (const table of parsed.tables) {
@@ -97,9 +140,12 @@ export function lintPolicies(parsed) {
       problems.push({ table, issue: 'row level security not enabled' });
       continue;
     }
-    if (parsed.policies.filter((policy) => policy.table === table).length === 0) {
+    const tablePolicies = parsed.policies.filter((policy) => policy.table === table);
+    if (tablePolicies.length === 0) {
       problems.push({ table, issue: 'no policies defined' });
+      continue;
     }
+    problems.push(...lintPermissivePolicies(tablePolicies));
   }
   return problems;
 }

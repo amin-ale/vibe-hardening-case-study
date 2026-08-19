@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 72 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 74 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -107,7 +107,7 @@ The initial migration enabled RLS only on `profiles`. `expenses`, `receipts`, an
 
 **Exploit.** With the leaked service-role key or any anon connection, `select * from expenses` returns all tenants.
 
-**Fix.** `0002_enable_rls.sql` enables RLS on every table and adds owner-scoped policies (`auth.uid() = user_id`) for select/insert/update/delete. `scripts/policy-lint.mjs` parses the migrations and fails CI if any table lacks RLS or policies; `tests/security/rls-policy.test.js` evaluates the actual SQL predicates and confirms cross-tenant reads are denied.
+**Fix.** `0002_enable_rls.sql` enables RLS on every table and adds owner-scoped policies (`auth.uid() = user_id`) for select/insert/update/delete. `scripts/policy-lint.mjs` parses the migrations and fails CI if any table lacks RLS or policies, or if any policy predicate is permissive; `tests/security/rls-policy.test.js` evaluates the actual SQL predicates and confirms cross-tenant reads are denied.
 
 ## V-12: Permissive `using (true)` policy on `profiles` (High)
 
@@ -116,6 +116,8 @@ The initial migration enabled RLS only on `profiles`. `expenses`, `receipts`, an
 **Exploit.** Read all users' names and emails.
 
 **Fix.** `0002_enable_rls.sql` drops the permissive policy and replaces it with `auth.uid() = id`. The policy parser accounts for the `drop policy`, and `rls-policy.test.js` asserts no surviving `using (true)` policy on `profiles`.
+
+`scripts/policy-lint.mjs` also judges predicates, not just their existence: a policy whose gating expression is `true` (or absent) fails the lint, so this exact finding is caught automatically rather than only by a hand-written assertion. `policy-lint.test.js` runs the lint against `0001_init.sql` and asserts it reports the permissive policy.
 
 ## V-13: Public storage bucket (High)
 
