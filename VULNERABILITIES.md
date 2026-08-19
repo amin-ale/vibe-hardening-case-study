@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 91 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 97 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -170,6 +170,10 @@ The categorizer interpolated the raw vendor and description into the prompt. Exp
 **Exploit.** Customer PII is transmitted to a third-party model provider with no minimization.
 
 **Fix.** `server/lib/redact.js` masks emails, card-shaped digit runs, phone numbers, and SSNs before the text is composed into the prompt. `tests/unit/categorizer.test.js` asserts the outbound prompt contains `[card]`/`[email]` and none of the raw values.
+
+The patterns accept the separators people actually type: a card or SSN written with dots (`4242.4242.4242.4242`, `123.45.6789`) or spaces is masked, not just the hyphenated form. Every separator sits *between* two digits rather than after one, so a run no longer swallows the character following it (`invoice 4242424242424242 for` used to redact to `invoice [card]for`), and the phone pattern uses a lookbehind so a leading `+1` is inside the match rather than left stranded as `+[phone]`.
+
+This is best-effort minimisation, not a guarantee. It is a regex over free text: IBANs, passport numbers, postal addresses and names are not covered, and a determined format will get through. It reduces what reaches the model; it does not license sending PII to it.
 
 ## V-19: Unvalidated model output written to the record (Low)
 

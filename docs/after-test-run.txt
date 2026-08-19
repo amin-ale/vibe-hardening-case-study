@@ -10,23 +10,23 @@
 
  RUN  v2.1.9 [repo root]
 
- ✓ tests/unit/jwt.test.js (12 tests) 10ms
- ✓ tests/security/rls-policy.test.js (7 tests) 7ms
- ✓ tests/unit/categorizer.test.js (4 tests) 9ms
- ✓ tests/security/secrets.test.js (5 tests) 57ms
- ✓ tests/unit/storagePath.test.js (6 tests) 4ms
- ✓ tests/security/policy-lint.test.js (5 tests) 3ms
- ✓ tests/security/validation.test.js (9 tests) 95ms
- ✓ tests/unit/redact.test.js (6 tests) 3ms
- ✓ tests/security/db-errors.test.js (11 tests) 271ms
- ✓ tests/security/access-control.test.js (17 tests) 353ms
- ✓ tests/security/storage-policy.test.js (4 tests) 18ms
- ✓ tests/eval/eval.test.js (2 tests) 4ms
- ✓ tests/security/rate-limit.test.js (2 tests) 178ms
- ✓ tests/security/logging.test.js (1 test) 46ms
+ ✓ tests/unit/redact.test.js (12 tests) 4ms
+ ✓ tests/security/secrets.test.js (5 tests) 38ms
+ ✓ tests/security/rls-policy.test.js (7 tests) 5ms
+ ✓ tests/unit/jwt.test.js (12 tests) 16ms
+ ✓ tests/unit/categorizer.test.js (4 tests) 4ms
+ ✓ tests/unit/storagePath.test.js (6 tests) 7ms
+ ✓ tests/security/policy-lint.test.js (5 tests) 8ms
+ ✓ tests/security/db-errors.test.js (11 tests) 244ms
+ ✓ tests/security/validation.test.js (9 tests) 244ms
+ ✓ tests/security/access-control.test.js (17 tests) 376ms
+ ✓ tests/security/storage-policy.test.js (4 tests) 6ms
+ ✓ tests/eval/eval.test.js (2 tests) 5ms
+ ✓ tests/security/rate-limit.test.js (2 tests) 137ms
+ ✓ tests/security/logging.test.js (1 test) 45ms
 
  Test Files  14 passed (14)
-      Tests  91 passed (91)
-   Start at  21:09:37
-   Duration  2.29s (transform 292ms, setup 0ms, collect 3.30s, tests 1.06s, environment 48ms, prepare 2.46s)
+      Tests  97 passed (97)
+   Start at  21:10:51
+   Duration  1.89s (transform 320ms, setup 0ms, collect 3.04s, tests 1.14s, environment 3ms, prepare 2.84s)
 
