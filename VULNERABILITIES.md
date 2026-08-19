@@ -5,7 +5,7 @@ Point-in-time findings for the Receiptly app as it existed on the `before` branc
 Each finding links to the branch that demonstrates it (`before`) and the test that proves it closed (`main`). Diff the two branches to see every fix.
 
 - Reproduce the holes: `git checkout before && npm install && npm test` → 21 exploit tests pass by demonstrating live vulnerabilities (transcript: `docs/before-test-run.txt`).
-- Reproduce the fixes: `git checkout main && npm install && npm test` → 52 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
+- Reproduce the fixes: `git checkout main && npm install && npm test` → 61 tests pass, the same scenarios now asserting denial (transcript: `docs/after-test-run.txt`).
 
 ## Summary
 
@@ -97,7 +97,9 @@ The endpoint signed a download URL for any receipt id.
 
 **Exploit.** Request a signed URL for another user's receipt and download their uploaded invoice.
 
-**Fix.** The receipt lookup is scoped to the owner; non-owners get 404 and no URL is minted.
+**Fix.** Two checks, because the row and the object it points at are two different things. The receipt lookup is scoped to the owner, so non-owners get 404 and no URL is minted. The *object key* is then checked separately (`server/lib/storagePath.js`): `POST /api/receipts` rejects a `storage_path` outside the caller's `<user-id>/` folder with a 400, and the signing route re-checks the stored key before minting, so a row written before that check existed still cannot be used to reach another tenant's file.
+
+This second check is not redundant with the storage policies in V-13. The API authenticates to Supabase with the **service-role** key, which bypasses RLS entirely, so `0003_storage_policies.sql` does not constrain anything the API signs. Row ownership alone is not object ownership: a caller can legitimately own a row and point it at someone else's object.
 
 ## V-09 / V-10 / V-11: Row-level security disabled (Critical / Critical / High)
 

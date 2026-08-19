@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import request from 'supertest';
 import { makeApp } from '../helpers/makeApp.js';
 import { bearer } from '../helpers/auth.js';
+import { makeSeed } from '../helpers/seed.js';
 import {
   ATTACKER_ID,
   ATTACKER_EXPENSE_ID,
@@ -112,6 +113,57 @@ describe('object level authorization', () => {
       .set('Authorization', bearer(VICTIM_ID));
     expect(res.status).toBe(200);
     expect(res.body.url).toMatch(/^https:\/\/storage\.test\/receipts\//);
+  });
+
+  it('refuses to store a receipt pointing at another users object path', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .post('/api/receipts')
+      .set('Authorization', bearer(ATTACKER_ID))
+      .send({
+        expense_id: ATTACKER_EXPENSE_ID,
+        storage_path: `${VICTIM_ID}/marriott-invoice.pdf`,
+        file_name: 'anything.pdf'
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.issues.map((issue) => issue.path)).toContain('storage_path');
+  });
+
+  it('accepts a receipt inside the callers own folder', async () => {
+    const { app } = makeApp();
+    const res = await request(app)
+      .post('/api/receipts')
+      .set('Authorization', bearer(ATTACKER_ID))
+      .send({
+        expense_id: ATTACKER_EXPENSE_ID,
+        storage_path: `${ATTACKER_ID}/coffee.pdf`,
+        file_name: 'coffee.pdf'
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.user_id).toBe(ATTACKER_ID);
+  });
+
+  it('refuses to sign an owned row that points at another users object (service role does not bypass ownership)', async () => {
+    // The row is legitimately the attacker's; only the object key is foreign. The API holds the
+    // service-role key, so storage RLS would not stop this: the check has to be in the handler.
+    const seed = makeSeed();
+    const plantedId = 'dddddddd-0000-0000-0000-000000000001';
+    seed.receipts.push({
+      id: plantedId,
+      user_id: ATTACKER_ID,
+      expense_id: ATTACKER_EXPENSE_ID,
+      storage_path: `${VICTIM_ID}/marriott-invoice.pdf`,
+      file_name: 'anything.pdf'
+    });
+
+    const { app, supabase } = makeApp({ seed });
+    const res = await request(app)
+      .get(`/api/receipts/${plantedId}/signed-url`)
+      .set('Authorization', bearer(ATTACKER_ID));
+
+    expect(res.status).toBe(404);
+    expect(res.body.url).toBeUndefined();
+    expect(supabase.signedUrls).toHaveLength(0);
   });
 
   it('categorizes the stored expense and ignores attacker-supplied body fields', async () => {

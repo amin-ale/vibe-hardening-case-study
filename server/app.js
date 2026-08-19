@@ -3,6 +3,7 @@ import { categorize } from './lib/categorizer.js';
 import { makeAuthMiddleware } from './lib/auth.js';
 import { makeRateLimiter } from './lib/rateLimit.js';
 import { makeLogger } from './lib/logger.js';
+import { isOwnedStoragePath, ownedStoragePrefix } from './lib/storagePath.js';
 import {
   validate,
   createExpenseSchema,
@@ -123,6 +124,12 @@ export function createApp({ supabase, config = {} } = {}) {
     try {
       const expense = await findOwnedExpense(parsed.value.expense_id, req.userId);
       if (!expense) return res.status(404).json({ error: 'not found' });
+      if (!isOwnedStoragePath(parsed.value.storage_path, req.userId)) {
+        return res.status(400).json({
+          error: 'validation failed',
+          issues: [{ path: 'storage_path', message: `must start with ${ownedStoragePrefix(req.userId)}` }]
+        });
+      }
       const { data } = await supabase
         .from('receipts')
         .insert({ ...parsed.value, user_id: req.userId })
@@ -143,6 +150,11 @@ export function createApp({ supabase, config = {} } = {}) {
         .eq('user_id', req.userId)
         .single();
       if (!receipt) return res.status(404).json({ error: 'not found' });
+      // Re-check the object key, not just the row: a row stored before this check existed
+      // could still point at another tenant's object, and the service-role client would sign it.
+      if (!isOwnedStoragePath(receipt.storage_path, req.userId)) {
+        return res.status(404).json({ error: 'not found' });
+      }
       const { data } = await supabase.storage.from('receipts').createSignedUrl(receipt.storage_path, 3600);
       res.json({ url: data.signedUrl });
     } catch (err) {
